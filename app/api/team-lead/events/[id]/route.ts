@@ -49,7 +49,7 @@ export async function PUT(request: Request, { params }: Context) {
   try {
     await connectToDatabase();
     const teamFilter = { _id: id, team: { $in: getTeamScope(lead.team) } };
-    const existing = await Event.findOne(teamFilter).select("assignedMembers").lean();
+    const existing = await Event.findOne(teamFilter).select("assignedMembers temporaryMemberIds").lean();
     if (!existing) return notFound();
 
     const set: Partial<IEvent> = {};
@@ -59,14 +59,17 @@ export async function PUT(request: Request, { params }: Context) {
     const update: UpdateQuery<IEvent> = {};
 
     if (input.memberIds) {
+      const memberIds = input.memberIds;
       const approvedMemberIds = await getApprovedTeamMemberIds(lead.team);
       const retainedTemporaryIds = existing.assignedMembers.map(String);
-      if (input.memberIds.some((memberId) => !approvedMemberIds.includes(memberId) && !retainedTemporaryIds.includes(memberId))) {
+      if (memberIds.some((memberId) => !approvedMemberIds.includes(memberId) && !retainedTemporaryIds.includes(memberId))) {
         return jsonError("Only approved members from your team can be assigned.", 403);
       }
-      set.assignedMembers = input.memberIds.map((memberId) => new mongoose.Types.ObjectId(memberId));
+      set.assignedMembers = memberIds.map((memberId) => new mongoose.Types.ObjectId(memberId));
+      set.temporaryMemberIds = (existing.temporaryMemberIds ?? [])
+        .filter((memberId) => memberIds.includes(memberId.toString()));
       // Unassigned members must not keep attendance, ratings or remarks, or the statistics go wrong.
-      const kept = new Set(input.memberIds);
+      const kept = new Set(memberIds);
       const removed = existing.assignedMembers.map(String).filter((memberId) => !kept.has(memberId));
       if (removed.length) {
         update.$pull = { attendance: { $in: removed } };
@@ -119,7 +122,7 @@ export async function POST(request: Request, { params }: Context) {
   const { id } = await params;
   if (!mongoose.isValidObjectId(id)) return notFound();
   const action = new URL(request.url).searchParams.get("action");
-  if (action !== "attendance" && action !== "rating" && action !== "temporary-member") return jsonError("Invalid action.", 400);
+  if (action !== "attendance" && action !== "rating" && action !== "temporary-member" && action !== "remove-temporary-member") return jsonError("Invalid action.", 400);
   const body = await readJsonObject(request);
   if (!body) return jsonError("Invalid request data.", 400);
 
@@ -137,6 +140,7 @@ export async function POST(request: Request, { params }: Context) {
       if (!member) return jsonError("No club member was found with that ID.", 404);
       if (assignedIds.includes(member._id.toString())) return jsonError("This member is already assigned to the event.", 409);
       event.assignedMembers.push(member._id);
+      event.temporaryMemberIds.push(member._id);
       await event.save();
       await recordAudit(lead, {
         action: "temporary_member_added",
@@ -146,6 +150,38 @@ export async function POST(request: Request, { params }: Context) {
       });
       await event.populate({ path: "assignedMembers", select: "name registrationNumber clubMemberId team role" });
       return NextResponse.json({ success: true, member: member, event: event });
+    }
+
+    if (action === "remove-temporary-member") {
+      const { memberId } = body;
+      if (typeof memberId !== "string" || !mongoose.isValidObjectId(memberId)) {
+        return jsonError("A valid member ID is required.", 400);
+      }
+      if (!assignedIds.includes(memberId)) {
+        return jsonError("Only temporary members assigned to this event can be removed.", 400);
+      }
+      const isTrackedTemporary = event.temporaryMemberIds.some((temporaryId) => temporaryId.toString() === memberId);
+      if (!isTrackedTemporary) {
+        const member = await TeamMember.findById(memberId).select("team").lean();
+        if (!member || !member.team || member.team === event.team) {
+          return jsonError("Only temporary members assigned to this event can be removed.", 400);
+        }
+      }
+
+      event.assignedMembers = event.assignedMembers.filter((assignedId) => assignedId.toString() !== memberId);
+      event.temporaryMemberIds = event.temporaryMemberIds.filter((temporaryId) => temporaryId.toString() !== memberId);
+      event.attendance = event.attendance.filter((attendeeId) => attendeeId.toString() !== memberId);
+      event.ratings.delete(memberId);
+      event.remarks.delete(memberId);
+      await event.save();
+      await recordAudit(lead, {
+        action: "temporary_member_removed",
+        targetType: "event",
+        targetId: id,
+        details: { memberId },
+      });
+      await event.populate(MEMBER_FIELDS);
+      return NextResponse.json({ success: true, event });
     }
 
     if (action === "attendance") {

@@ -27,6 +27,7 @@ export interface IEvent {
   requestedPersons?: number;
   requestId?: string;
   assignedMembers: Types.ObjectId[];
+  temporaryMemberIds: Types.ObjectId[];
   attendance: Types.ObjectId[];
   // Set when attendance is saved, so statistics can skip events whose attendance was never taken.
   attendanceRecordedAt?: Date;
@@ -53,6 +54,7 @@ const eventSchema = new Schema<IEvent>(
     requestedPersons: { type: Number, min: 1, max: 100 },
     requestId: { type: String, trim: true, maxlength: EVENT_REQUEST_ID_MAX_LENGTH, index: true },
     assignedMembers: [{ type: Schema.Types.ObjectId, ref: "TeamMember" }],
+    temporaryMemberIds: [{ type: Schema.Types.ObjectId, ref: "TeamMember" }],
     attendance: [{ type: Schema.Types.ObjectId, ref: "TeamMember" }],
     attendanceRecordedAt: { type: Date },
     ratings: { type: Map, of: { type: Number, min: 1, max: 5 }, default: () => new Map() },

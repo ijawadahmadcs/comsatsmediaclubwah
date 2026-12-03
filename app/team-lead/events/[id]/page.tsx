@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Clock3,
   Star,
+  Trash2,
   UserPlus,
   Users,
   X,
@@ -20,11 +21,13 @@ interface Member {
   name: string;
   registrationNumber?: string;
   clubMemberId?: string;
+  team?: string;
 }
 
 interface EventRecord {
   _id: string;
   title: string;
+  team: string;
   description?: string;
   date: string;
   endsAt?: string;
@@ -36,6 +39,7 @@ interface EventRecord {
   requestedPersons?: number;
   requestedTeam?: string;
   assignedMembers: Member[];
+  temporaryMemberIds: string[];
   attendance?: string[];
   ratings?: Record<string, number>;
   remarks?: Record<string, string>;
@@ -50,6 +54,7 @@ export default function EventDetail() {
   const [ratingData, setRatingData] = useState<{ memberId: string; rating: number; remark?: string } | null>(null);
   const [temporaryClubId, setTemporaryClubId] = useState("");
   const [addingTemporary, setAddingTemporary] = useState(false);
+  const [removingTemporaryId, setRemovingTemporaryId] = useState<string | null>(null);
 
   async function addTemporaryMember() {
     setAddingTemporary(true);
@@ -68,6 +73,27 @@ export default function EventDetail() {
       setError(addError instanceof Error ? addError.message : "Unable to add the temporary member.");
     } finally {
       setAddingTemporary(false);
+    }
+  }
+
+  async function removeTemporaryMember(member: Member) {
+    if (!window.confirm(`Remove ${member.name} from this event? Their attendance and rating for this event will also be removed.`)) return;
+    setRemovingTemporaryId(member._id);
+    setError("");
+    try {
+      const response = await fetch(`/api/team-lead/events/${id}?action=remove-temporary-member`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ memberId: member._id }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Unable to remove the temporary member.");
+      setEvent(result.event);
+      setAttendanceSet(new Set((result.event.attendance ?? []).map((memberId: string) => String(memberId))));
+    } catch (removeError) {
+      setError(removeError instanceof Error ? removeError.message : "Unable to remove the temporary member.");
+    } finally {
+      setRemovingTemporaryId(null);
     }
   }
 
@@ -197,7 +223,7 @@ export default function EventDetail() {
 
         <section className="mt-6 rounded-2xl border border-white/10 bg-[#0d1114] p-5 sm:p-7">
           <div className="border-b border-white/10 pb-5"><p className="text-xs uppercase tracking-[0.2em] text-white/35">Live checklist</p><h2 className="mt-2 text-xl font-medium">Member attendance and ratings</h2><p className="mt-2 text-xs text-white/40">Attendance and star ratings save automatically.</p></div>
-          {event.assignedMembers.length ? <div className="mt-5 divide-y divide-white/[0.07]">{event.assignedMembers.map((member) => { const present = attendanceSet.has(member._id); const rating = event.ratings?.[member._id]; return <div key={member._id} className="flex flex-col gap-4 py-4 sm:flex-row sm:items-center sm:justify-between"><div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-full bg-cyan-300/10 font-semibold text-cyan-200">{member.name.charAt(0).toUpperCase()}</div><div><p className="text-sm text-white/85">{member.name}</p><p className="mt-1 text-xs text-white/35">{member.clubMemberId || member.registrationNumber || "Team member"}</p></div></div><div className="flex items-center gap-3"><button type="button" onClick={() => toggleAttendance(member._id)} className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs transition ${present ? "border-emerald-300/30 bg-emerald-300/10 text-emerald-200" : "border-white/10 text-white/50 hover:bg-white/10"}`}><span className={`flex h-4 w-4 items-center justify-center rounded border ${present ? "border-emerald-300 bg-emerald-300 text-black" : "border-white/25"}`}>{present && <Check size={11} />}</span>{present ? "Present" : "Not marked"}</button><button type="button" onClick={() => setRatingData({ memberId: member._id, rating: rating || 1, remark: event.remarks?.[member._id] || "" })} className="inline-flex items-center gap-2 rounded-xl border border-amber-300/20 px-3 py-2 text-xs text-amber-200/80 transition hover:bg-amber-300/10"><Star size={14} />{rating ? `${rating}/5` : "Rate"}</button></div></div>; })}</div> : <p className="py-10 text-center text-sm text-white/40">No members are assigned to this event.</p>}
+          {event.assignedMembers.length ? <div className="mt-5 divide-y divide-white/[0.07]">{event.assignedMembers.map((member) => { const present = attendanceSet.has(member._id); const rating = event.ratings?.[member._id]; const isTemporary = event.temporaryMemberIds?.includes(member._id) || Boolean(member.team && member.team !== event.team); return <div key={member._id} className="flex flex-col gap-4 py-4 sm:flex-row sm:items-center sm:justify-between"><div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-full bg-cyan-300/10 font-semibold text-cyan-200">{member.name.charAt(0).toUpperCase()}</div><div><p className="text-sm text-white/85">{member.name}</p><p className="mt-1 text-xs text-white/35">{member.clubMemberId || member.registrationNumber || "Team member"}</p></div></div><div className="flex flex-wrap items-center gap-3"><button type="button" onClick={() => toggleAttendance(member._id)} className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs transition ${present ? "border-emerald-300/30 bg-emerald-300/10 text-emerald-200" : "border-white/10 text-white/50 hover:bg-white/10"}`}><span className={`flex h-4 w-4 items-center justify-center rounded border ${present ? "border-emerald-300 bg-emerald-300 text-black" : "border-white/25"}`}>{present && <Check size={11} />}</span>{present ? "Present" : "Not marked"}</button><button type="button" onClick={() => setRatingData({ memberId: member._id, rating: rating || 1, remark: event.remarks?.[member._id] || "" })} className="inline-flex items-center gap-2 rounded-xl border border-amber-300/20 px-3 py-2 text-xs text-amber-200/80 transition hover:bg-amber-300/10"><Star size={14} />{rating ? `${rating}/5` : "Rate"}</button>{isTemporary && <button type="button" onClick={() => void removeTemporaryMember(member)} disabled={removingTemporaryId === member._id} aria-label={`Remove ${member.name} from this event`} className="inline-flex items-center gap-2 rounded-xl border border-red-300/20 px-3 py-2 text-xs text-red-200/80 transition hover:bg-red-300/10 disabled:cursor-not-allowed disabled:opacity-50"><Trash2 size={14} />{removingTemporaryId === member._id ? "Removing..." : "Remove"}</button>}</div></div>; })}</div> : <p className="py-10 text-center text-sm text-white/40">No members are assigned to this event.</p>}
         </section>
       </div>
 
