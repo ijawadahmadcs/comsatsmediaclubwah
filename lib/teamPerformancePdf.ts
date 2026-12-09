@@ -13,7 +13,11 @@ function truncate(value: string, maxLength: number) {
   return value.length > maxLength ? `${value.slice(0, maxLength - 3)}...` : value;
 }
 
-export function buildTeamPerformancePdf(team: string, rows: TeamPerformanceRow[]) {
+export function buildTeamPerformancePdf(
+  team: string,
+  rows: TeamPerformanceRow[],
+  options: { teamLeadNames?: string[] } = {},
+) {
   const pageWidth = 842;
   const pageHeight = 595;
   const rowsPerPage = 18;
@@ -25,6 +29,10 @@ export function buildTeamPerformancePdf(team: string, rows: TeamPerformanceRow[]
     ? rows.reduce((sum, row) => sum + row.score, 0) / rows.length
     : 0;
   const topMember = rows[0];
+  const teamLeadLabel = options.teamLeadNames
+    ?.map((name) => name.trim())
+    .filter(Boolean)
+    .join(", ");
   const streams: string[] = [];
 
   pageRows.forEach((currentRows, pageIndex) => {
@@ -39,6 +47,9 @@ export function buildTeamPerformancePdf(team: string, rows: TeamPerformanceRow[]
     content.push(`BT /F2 10 Tf 36 532 Td (${escapePdfText("COMSATS MEDIA CLUB WAH")}) Tj ET`);
     content.push(`BT /F2 24 Tf 36 497 Td (${escapePdfText(truncate(`${team} Performance`, 34))}) Tj ET`);
     content.push(`BT /F1 9 Tf 36 476 Td (${escapePdfText(`Member ranking report  |  ${generatedDate}  |  Page ${pageIndex + 1} of ${pageRows.length}`)}) Tj ET`);
+    if (teamLeadLabel) {
+      content.push(`BT /F1 8 Tf 36 462 Td (${escapePdfText(truncate(`Team Lead: ${teamLeadLabel}`, 150))}) Tj ET`);
+    }
 
     if (pageIndex === 0) {
       content.push("0.10 0.78 0.74 rg");

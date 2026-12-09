@@ -80,6 +80,7 @@ const ACCESS: Record<string, Partial<Record<Method, Access>>> = {
   "team-lead/events/[id]": { GET: "teamlead", PUT: "teamlead", DELETE: "teamlead", POST: "teamlead" },
   "team-lead/members": { GET: "teamlead" },
   "team-lead/members/ranking-pdf": { GET: "teamlead" },
+  notices: { POST: "session" },
   "uploads/signature": { POST: "staff" },
   work: { GET: "public", POST: "staff" },
   "work/[id]": { DELETE: "staff" },
@@ -124,10 +125,17 @@ async function signIn(role: AdminRole, options: { sv?: number; exp?: number; acc
   return token;
 }
 
-function callRoute(route: string, method: Method) {
+function callRoute(route: string, method: Method, body?: Record<string, unknown>) {
   const handler = routeModules.get(route)?.[method] as Handler;
   const url = `http://localhost/api/${route.replace("[id]", ACCOUNT_ID)}`;
-  return handler(new Request(url, { method }), { params: Promise.resolve({ id: ACCOUNT_ID }) });
+  return handler(
+    new Request(url, {
+      method,
+      headers: body ? { "Content-Type": "application/json" } : undefined,
+      body: body ? JSON.stringify(body) : undefined,
+    }),
+    { params: Promise.resolve({ id: ACCOUNT_ID }) },
+  );
 }
 
 const guardedHandlers = Object.entries(ACCESS).flatMap(([route, methods]) =>
@@ -182,6 +190,12 @@ describe("API route access", () => {
   it("allows staff to reach team report validation", async () => {
     await signIn("admin");
     const response = await callRoute("admin/team/performance-pdf", "GET");
+    expect(response.status).toBe(400);
+  });
+
+  it.each<AdminRole>(["admin", "teamlead"])("%s can reach notice request validation", async (role) => {
+    await signIn(role);
+    const response = await callRoute("notices", "POST", { memberId: "invalid", noticeType: "warning" });
     expect(response.status).toBe(400);
   });
 });

@@ -4,6 +4,8 @@ import { requireApiStaff } from "@/lib/auth";
 import connectToDatabase from "@/lib/mongodb";
 import { getTeamPerformance } from "@/lib/teamPerformance";
 import { buildTeamPerformancePdf, teamPerformancePdfFilename } from "@/lib/teamPerformancePdf";
+import { getTeamScope } from "@/lib/teamScope";
+import Admin from "@/models/Admin";
 
 export const runtime = "nodejs";
 
@@ -18,14 +20,23 @@ export async function GET(request: Request) {
 
   try {
     await connectToDatabase();
-    const rows = await getTeamPerformance(team);
+    const [rows, teamLeads] = await Promise.all([
+      getTeamPerformance(team),
+      Admin.find({ role: "teamlead", team: { $in: getTeamScope(team) }, isActive: true })
+        .select("name")
+        .sort({ createdAt: 1 })
+        .lean(),
+    ]);
     await recordAudit(auth.account, {
       action: "performance_report_downloaded",
       targetType: "team",
       targetId: team,
       details: { memberCount: rows.length, format: "pdf" },
     });
-    return new Response(buildTeamPerformancePdf(team, rows), {
+    const teamLeadNames = teamLeads
+      .map(({ name }) => name?.trim())
+      .filter((name): name is string => Boolean(name));
+    return new Response(buildTeamPerformancePdf(team, rows, { teamLeadNames }), {
       headers: {
         "Content-Type": "application/pdf",
         "Content-Disposition": `attachment; filename=${teamPerformancePdfFilename(team)}`,

@@ -27,6 +27,14 @@ describe("team performance ranking", () => {
     expect(teamPerformancePdfFilename("Photography")).toBe("photography-performance-ranking.pdf");
   });
 
+  it("includes Team Lead names only when the caller provides them", () => {
+    const adminPdf = buildTeamPerformancePdf("Photography", [], { teamLeadNames: ["Sarah Lead"] }).toString("ascii");
+    const teamLeadPdf = buildTeamPerformancePdf("Photography", []).toString("ascii");
+
+    expect(adminPdf).toContain("Team Lead: Sarah Lead");
+    expect(teamLeadPdf).not.toContain("Team Lead:");
+  });
+
   it("assigns IDs by hierarchy and skips advisors", () => {
     const member = (name: string, role: string) => ({
       _id: new mongoose.Types.ObjectId(),

@@ -15,7 +15,7 @@ export async function GET() {
     await connectToDatabase();
     const approvedMemberIds = await getApprovedTeamMemberIds(lead.team);
     const members = await TeamMember.find({ _id: { $in: approvedMemberIds } })
-      .select("name registrationNumber clubMemberId department semester areaOfInterest role team")
+      .select("name registrationNumber clubMemberId department semester areaOfInterest role team contactNumber")
       .lean();
     return NextResponse.json({
       members: [...members]

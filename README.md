@@ -5,9 +5,9 @@ The official website and internal management system for the COMSATS University I
 ## What the application does
 
 - **Public website** (`/`): club information, faculty and president messages, team directory, work gallery, and the membership application form at `/join`.
-- **Admin portal** (`/admin`): application and payment review, team-member management, work-gallery management, application exports, account management, and activity logs.
-- **Team Lead portal** (`/team-lead`): team-scoped event planning, member assignment, attendance, and member ratings.
-- **API** (`/api`): authenticated portal APIs, public team and work data, application submission, uploads, authentication, and health checks.
+- **Admin portal** (`/admin`): application and payment review, team-member management, work-gallery management, application exports, account management, activity logs, and member notices.
+- **Team Lead portal** (`/team-lead`): team-scoped event planning, member assignment, attendance, member ratings, and notices for assigned-team members.
+- **API** (`/api`): authenticated portal APIs, public team and work data, application submission, notice preparation, uploads, authentication, and health checks.
 
 The project uses Next.js 16 App Router, React 19, TypeScript, Tailwind CSS v4, MongoDB with Mongoose, Cloudinary, and Vercel.
 
@@ -101,12 +101,16 @@ The CI workflow also runs `npm audit` on pull requests.
 | Role | Permissions |
 | --- | --- |
 | Superadmin | All staff capabilities, plus admin and Team Lead account management and activity-log access. |
-| Admin | Review applications and payments, manage team members and work assets, and export applications. |
-| Team Lead | Manage events and members for the assigned team only. |
+| Admin | Review applications and payments, manage team members and work assets, export applications, and prepare member notices. |
+| Team Lead | Manage events, members, and notices for the assigned team only. |
 
 Every API handler enforces authorization on the server. `proxy.ts` only handles navigation and request filtering; it is not a replacement for API access control. The complete route permission table is maintained in [tests/access-control.test.ts](tests/access-control.test.ts).
 
 Sessions last eight hours. Sessions are revoked when a user signs out, changes password, or is deactivated. Signing out revokes all sessions for that account.
+
+### Member notices
+
+The Send Notice action fills the templates in `public/warning-letter.docx` and `public/termination-letter.docx`. Keep the template placeholders `{noticeDate}`, `{effectiveDate}`, `{memberName}`, `{teamName}`, `{issuerName}`, and `{issuerRole}` intact. The generated PDF downloads before the member's WhatsApp chat opens; attach the downloaded PDF manually in WhatsApp.
 
 ## API areas
 
@@ -115,6 +119,7 @@ Sessions last eight hours. Sessions are revoked when a user signs out, changes p
 - `/api/applications`: public membership applications and staff review, detail, and export operations.
 - `/api/admin/*`: staff statistics, team management, Team Lead management, and activity logs.
 - `/api/team-lead/*`: Team Lead dashboard, team-scoped events, and member operations.
+- `/api/notices`: prepares an authorized member's warning or termination notice.
 - `/api/uploads/signature`: short-lived Cloudinary upload signatures for authorized staff.
 - `/api/health`: returns `200` when MongoDB is available and `503` when it is unavailable.
 

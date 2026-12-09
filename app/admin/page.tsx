@@ -13,6 +13,7 @@ import {
   Users,
 } from "lucide-react";
 import PortalSnowfall from "@/components/PortalSnowfall";
+import SendNoticeButton from "@/components/SendNoticeButton";
 
 type Stats = {
   totalTeamMembers: number;
@@ -157,9 +158,12 @@ export default function AdminDashboardPage() {
             <h1 className="mt-4 text-3xl font-semibold tracking-tight sm:text-4xl">Admin Dashboard</h1>
             <p className="mt-3 text-sm text-white/40">People, applications, events and cross-team activity.</p>
           </div>
-          <button type="button" onClick={() => void loadStats()} disabled={loading} className="inline-flex w-fit items-center gap-2 rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-white/60 transition hover:border-white/25 hover:text-white disabled:opacity-50">
-            <RefreshCw size={16} className={loading ? "animate-spin" : ""} /> Refresh
-          </button>
+          <div className="flex flex-wrap items-center gap-3">
+            <SendNoticeButton audience="staff" />
+            <button type="button" onClick={() => void loadStats()} disabled={loading} className="inline-flex w-fit items-center gap-2 rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-white/60 transition hover:border-white/25 hover:text-white disabled:opacity-50">
+              <RefreshCw size={16} className={loading ? "animate-spin" : ""} /> Refresh
+            </button>
+          </div>
           </div>
         </div>
         <div className="mt-8 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">

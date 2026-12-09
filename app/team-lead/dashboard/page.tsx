@@ -15,6 +15,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import PortalSnowfall from "@/components/PortalSnowfall";
+import SendNoticeButton from "@/components/SendNoticeButton";
 
 type DashboardData = {
   totalEvents: number;
@@ -130,11 +131,12 @@ export default function TeamLeadDashboard() {
                 Keep your team moving, review event performance, and stay close to the work that matters.
               </p>
             </div>
-            <div className="flex items-center gap-3 text-sm text-white/55">
+            <div className="flex flex-wrap items-center gap-3 text-sm text-white/55">
               <div className="rounded-xl border border-white/10 bg-black/20 px-4 py-3">
                 <p className="text-[10px] uppercase tracking-[0.18em] text-white/35">Assigned team</p>
                 <p className="mt-1 font-medium text-white">{profile?.team || "Your team"}</p>
               </div>
+              <SendNoticeButton audience="teamlead" />
               <button type="button" onClick={() => void loadDashboard()} aria-label="Refresh dashboard" className="rounded-xl border border-white/10 p-3 text-white/55 transition hover:border-white/25 hover:text-white">
                 <RefreshCw size={17} />
               </button>
